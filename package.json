@@ -2,7 +2,7 @@
   "name": "knotis-preview",
   "displayName": "Knotis",
   "description": "Preview Knotis site Markdown with scroll sync and Knotis-aware editing.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "ttezcann",
   "license": "MIT",
   "repository": {
@@ -19,6 +19,12 @@
   },
   "categories": [
     "Other"
+  ],
+  "keywords": [
+    "knotis",
+    "zensical",
+    "markdown",
+    "markdown-preview"
   ],
   "activationEvents": [
     "onStartupFinished",
