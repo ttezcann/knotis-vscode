@@ -1,0 +1,172 @@
+{
+  "scopeName": "markdown.knotis.list.injection",
+  "injectionSelector": "L:text.html.markdown",
+  "patterns": [
+    { "include": "#knotis-list-fence-r" },
+    { "include": "#knotis-list-fence-python" },
+    { "include": "#knotis-list-fence-shell" },
+    { "include": "#knotis-list-fence-mermaid" },
+    { "include": "#knotis-list-fence-generic" },
+    { "include": "#knotis-indented-fence-r" },
+    { "include": "#knotis-indented-fence-mermaid" },
+    { "include": "#knotis-indented-fence-generic" }
+  ],
+  "repository": {
+    "knotis-fence-content-r": {
+      "begin": "(^|\\G)(\\s*)(.*)",
+      "while": "(^|\\G)(?!\\s*```\\s*$)",
+      "contentName": "meta.embedded.block.r",
+      "patterns": [
+        { "include": "source.r" },
+        { "include": "source.r.syntax" }
+      ]
+    },
+    "knotis-fence-content-python": {
+      "begin": "(^|\\G)(\\s*)(.*)",
+      "while": "(^|\\G)(?!\\s*```\\s*$)",
+      "contentName": "meta.embedded.block.python",
+      "patterns": [{ "include": "source.python" }]
+    },
+    "knotis-fence-content-shell": {
+      "begin": "(^|\\G)(\\s*)(.*)",
+      "while": "(^|\\G)(?!\\s*```\\s*$)",
+      "contentName": "meta.embedded.block.shellscript",
+      "patterns": [{ "include": "source.shell" }]
+    },
+    "knotis-fence-content-mermaid": {
+      "begin": "(^|\\G)(\\s*)(.*)",
+      "while": "(^|\\G)(?!\\s*```\\s*$)",
+      "contentName": "meta.embedded.block.mermaid",
+      "patterns": [
+        { "include": "source.mermaid" },
+        { "include": "text.mermaid" }
+      ]
+    },
+    "knotis-list-fence-r": {
+      "name": "markup.fenced_code.block.markdown",
+      "begin": "(^|\\G)(\\s*)(?:[-*+]|\\d+\\.)\\s+(```)\\s*(?i:(r))(\\s+[^`~]*)?$",
+      "beginCaptures": {
+        "3": { "name": "punctuation.definition.markdown" },
+        "4": { "name": "fenced_code.block.language.markdown" },
+        "5": { "name": "fenced_code.block.language.attributes.markdown" }
+      },
+      "end": "(^|\\G)(\\s*)```\\s*$",
+      "endCaptures": {
+        "2": { "name": "punctuation.definition.markdown" }
+      },
+      "patterns": [{ "include": "#knotis-fence-content-r" }]
+    },
+    "knotis-list-fence-python": {
+      "name": "markup.fenced_code.block.markdown",
+      "begin": "(^|\\G)(\\s*)(?:[-*+]|\\d+\\.)\\s+(```)\\s*(?i:(py|python))(\\s+[^`~]*)?$",
+      "beginCaptures": {
+        "3": { "name": "punctuation.definition.markdown" },
+        "4": { "name": "fenced_code.block.language.markdown" },
+        "5": { "name": "fenced_code.block.language.attributes.markdown" }
+      },
+      "end": "(^|\\G)(\\s*)```\\s*$",
+      "endCaptures": {
+        "2": { "name": "punctuation.definition.markdown" }
+      },
+      "patterns": [{ "include": "#knotis-fence-content-python" }]
+    },
+    "knotis-list-fence-shell": {
+      "name": "markup.fenced_code.block.markdown",
+      "begin": "(^|\\G)(\\s*)(?:[-*+]|\\d+\\.)\\s+(```)\\s*(?i:(sh|bash|shell))(\\s+[^`~]*)?$",
+      "beginCaptures": {
+        "3": { "name": "punctuation.definition.markdown" },
+        "4": { "name": "fenced_code.block.language.markdown" },
+        "5": { "name": "fenced_code.block.language.attributes.markdown" }
+      },
+      "end": "(^|\\G)(\\s*)```\\s*$",
+      "endCaptures": {
+        "2": { "name": "punctuation.definition.markdown" }
+      },
+      "patterns": [{ "include": "#knotis-fence-content-shell" }]
+    },
+    "knotis-list-fence-mermaid": {
+      "name": "markup.fenced_code.block.markdown",
+      "begin": "(^|\\G)(\\s*)(?:[-*+]|\\d+\\.)\\s+(```)\\s*(?i:(mermaid))(\\s+[^`~]*)?$",
+      "beginCaptures": {
+        "3": { "name": "punctuation.definition.markdown" },
+        "4": { "name": "fenced_code.block.language.markdown" },
+        "5": { "name": "fenced_code.block.language.attributes.markdown" }
+      },
+      "end": "(^|\\G)(\\s*)```\\s*$",
+      "endCaptures": {
+        "2": { "name": "punctuation.definition.markdown" }
+      },
+      "patterns": [{ "include": "#knotis-fence-content-mermaid" }]
+    },
+    "knotis-list-fence-generic": {
+      "name": "markup.fenced_code.block.markdown",
+      "begin": "(^|\\G)(\\s*)(?:[-*+]|\\d+\\.)\\s+(```)\\s*(?i:(\\w+))(\\s+[^`~]*)?$",
+      "beginCaptures": {
+        "3": { "name": "punctuation.definition.markdown" },
+        "4": { "name": "fenced_code.block.language.markdown" },
+        "5": { "name": "fenced_code.block.language.attributes.markdown" }
+      },
+      "end": "(^|\\G)(\\s*)```\\s*$",
+      "endCaptures": {
+        "2": { "name": "punctuation.definition.markdown" }
+      },
+      "patterns": [
+        {
+          "begin": "(^|\\G)(\\s*)(.*)",
+          "while": "(^|\\G)(?!\\s*```\\s*$)",
+          "contentName": "meta.embedded.block.$4",
+          "patterns": [{ "include": "source.$4" }]
+        }
+      ]
+    },
+    "knotis-indented-fence-r": {
+      "name": "markup.fenced_code.block.markdown",
+      "begin": "(^|\\G)(\\s{4,})(```)\\s*(?i:(r))(\\s+[^`~]*)?$",
+      "beginCaptures": {
+        "2": { "name": "punctuation.definition.markdown" },
+        "3": { "name": "fenced_code.block.language.markdown" },
+        "4": { "name": "fenced_code.block.language.attributes.markdown" }
+      },
+      "end": "(^|\\G)(\\s*)```\\s*$",
+      "endCaptures": {
+        "2": { "name": "punctuation.definition.markdown" }
+      },
+      "patterns": [{ "include": "#knotis-fence-content-r" }]
+    },
+    "knotis-indented-fence-mermaid": {
+      "name": "markup.fenced_code.block.markdown",
+      "begin": "(^|\\G)(\\s{4,})(```)\\s*(?i:(mermaid))(\\s+[^`~]*)?$",
+      "beginCaptures": {
+        "2": { "name": "punctuation.definition.markdown" },
+        "3": { "name": "fenced_code.block.language.markdown" },
+        "4": { "name": "fenced_code.block.language.attributes.markdown" }
+      },
+      "end": "(^|\\G)(\\s*)```\\s*$",
+      "endCaptures": {
+        "2": { "name": "punctuation.definition.markdown" }
+      },
+      "patterns": [{ "include": "#knotis-fence-content-mermaid" }]
+    },
+    "knotis-indented-fence-generic": {
+      "name": "markup.fenced_code.block.markdown",
+      "begin": "(^|\\G)(\\s{4,})(```)\\s*(?i:(\\w+))(\\s+[^`~]*)?$",
+      "beginCaptures": {
+        "2": { "name": "punctuation.definition.markdown" },
+        "3": { "name": "fenced_code.block.language.markdown" },
+        "4": { "name": "fenced_code.block.language.attributes.markdown" }
+      },
+      "end": "(^|\\G)(\\s*)```\\s*$",
+      "endCaptures": {
+        "2": { "name": "punctuation.definition.markdown" }
+      },
+      "patterns": [
+        {
+          "begin": "(^|\\G)(\\s*)(.*)",
+          "while": "(^|\\G)(?!\\s*```\\s*$)",
+          "contentName": "meta.embedded.block.$4",
+          "patterns": [{ "include": "source.$4" }]
+        }
+      ]
+    }
+  }
+}

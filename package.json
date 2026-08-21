@@ -1,0 +1,345 @@
+{
+  "name": "knotis-preview",
+  "displayName": "Knotis",
+  "description": "Preview Knotis site Markdown with scroll sync and Knotis-aware editing.",
+  "version": "1.0.0",
+  "publisher": "ttezcann",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ttezcann/knotis-vscode.git"
+  },
+  "homepage": "https://knotis-docs.ttezcan.com/",
+  "bugs": {
+    "url": "https://github.com/ttezcann/knotis-vscode/issues"
+  },
+  "icon": "images/icon.png",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:markdown",
+    "onLanguage:rmd",
+    "onLanguage:quarto",
+    "onCommand:knotis-preview.open",
+    "onCommand:knotis-preview.openHome",
+    "onCommand:knotis-preview.toggleFollowEditor",
+    "onCommand:knotis-preview.refresh",
+    "onCommand:knotis-preview.checkSetup",
+    "onCommand:knotis-preview.toBulletList",
+    "onCommand:knotis-preview.toNumberedList",
+    "onCommand:knotis-preview.backspace",
+    "onCommand:knotis-preview.listTab",
+    "onCommand:knotis-preview.listOutdent",
+    "onCommand:knotis-preview.toggleBold",
+    "onCommand:knotis-preview.toggleItalic",
+    "onCommand:knotis-preview.toggleWikilink",
+    "onCommand:knotis-preview.toggleHighlight",
+    "onCommand:knotis-preview.insertFrontmatter",
+    "onCommand:knotis-preview.pasteImage",
+    "onCommand:knotis-preview.smartPaste"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "grammars": [
+      {
+        "scopeName": "markdown.knotis.list.injection",
+        "path": "./syntaxes/markdown-knotis-list.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown",
+          "text.html.rmarkdown",
+          "text.html.quarto"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.r": "r",
+          "meta.embedded.block.python": "python",
+          "meta.embedded.block.py": "python",
+          "meta.embedded.block.javascript": "javascript",
+          "meta.embedded.block.js": "javascript",
+          "meta.embedded.block.typescript": "typescript",
+          "meta.embedded.block.ts": "typescript",
+          "meta.embedded.block.bash": "shellscript",
+          "meta.embedded.block.sh": "shellscript",
+          "meta.embedded.block.shell": "shellscript",
+          "meta.embedded.block.shellscript": "shellscript",
+          "meta.embedded.block.mermaid": "mermaid",
+          "meta.embedded.block.sql": "sql",
+          "meta.embedded.block.json": "json",
+          "meta.embedded.block.yaml": "yaml",
+          "meta.embedded.block.yml": "yaml"
+        }
+      },
+      {
+        "scopeName": "markdown.knotis.wikilink.injection",
+        "path": "./syntaxes/markdown-knotis-wikilink.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown",
+          "text.html.rmarkdown",
+          "text.html.quarto"
+        ]
+      },
+      {
+        "scopeName": "markdown.knotis.raw-list.injection",
+        "path": "./syntaxes/markdown-knotis-raw-list.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown",
+          "text.html.rmarkdown",
+          "text.html.quarto"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "knotis-preview.open",
+        "title": "Knotis: Open",
+        "icon": {
+          "light": "media/knotis-preview-icon.svg",
+          "dark": "media/knotis-preview-icon.svg"
+        }
+      },
+      {
+        "command": "knotis-preview.openHome",
+        "title": "Knotis: Open Home"
+      },
+      {
+        "command": "knotis-preview.toggleFollowEditor",
+        "title": "Knotis: Toggle Auto Open"
+      },
+      {
+        "command": "knotis-preview.refresh",
+        "title": "Knotis: Refresh"
+      },
+      {
+        "command": "knotis-preview.checkSetup",
+        "title": "Knotis: Check Setup"
+      },
+      {
+        "command": "knotis-preview.toBulletList",
+        "title": "Knotis: Bullet List",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "knotis-preview.toNumberedList",
+        "title": "Knotis: Numbered List",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "knotis-preview.toggleBold",
+        "title": "Knotis: Bold",
+        "icon": "$(bold)"
+      },
+      {
+        "command": "knotis-preview.toggleItalic",
+        "title": "Knotis: Italic",
+        "icon": "$(italic)"
+      },
+      {
+        "command": "knotis-preview.toggleWikilink",
+        "title": "Knotis: Wikilink",
+        "icon": {
+          "light": "media/wikilink-title.svg",
+          "dark": "media/wikilink-title.svg"
+        }
+      },
+      {
+        "command": "knotis-preview.toggleHighlight",
+        "title": "Knotis: Highlight",
+        "icon": {
+          "light": "media/highlight-title.svg",
+          "dark": "media/highlight-title.svg"
+        }
+      },
+      {
+        "command": "knotis-preview.insertFrontmatter",
+        "title": "Knotis: Insert Front Matter",
+        "icon": {
+          "light": "media/file-braces.svg",
+          "dark": "media/file-braces.svg"
+        }
+      },
+      {
+        "command": "knotis-preview.pasteImage",
+        "title": "Knotis: Paste Image",
+        "icon": "$(file-media)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "knotis-preview.open",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "knotis-preview.insertFrontmatter",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "knotis-preview.toggleBold",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/",
+          "group": "navigation@3"
+        },
+        {
+          "command": "knotis-preview.toggleItalic",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/",
+          "group": "navigation@4"
+        },
+        {
+          "command": "knotis-preview.toggleHighlight",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/",
+          "group": "navigation@5"
+        },
+        {
+          "command": "knotis-preview.toggleWikilink",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/",
+          "group": "navigation@6"
+        },
+        {
+          "command": "knotis-preview.toBulletList",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/",
+          "group": "navigation@7"
+        },
+        {
+          "command": "knotis-preview.toNumberedList",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/",
+          "group": "navigation@8"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "knotis-preview.open",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/"
+        },
+        {
+          "command": "knotis-preview.openHome"
+        },
+        {
+          "command": "knotis-preview.toggleFollowEditor"
+        },
+        {
+          "command": "knotis-preview.refresh"
+        },
+        {
+          "command": "knotis-preview.checkSetup"
+        },
+        {
+          "command": "knotis-preview.toBulletList"
+        },
+        {
+          "command": "knotis-preview.toNumberedList"
+        },
+        {
+          "command": "knotis-preview.toggleBold",
+          "title": "Knotis: Toggle Bold"
+        },
+        {
+          "command": "knotis-preview.toggleItalic",
+          "title": "Knotis: Toggle Italic"
+        },
+        {
+          "command": "knotis-preview.toggleWikilink",
+          "title": "Knotis: Toggle Wikilink"
+        },
+        {
+          "command": "knotis-preview.toggleHighlight",
+          "title": "Knotis: Toggle Highlight"
+        },
+        {
+          "command": "knotis-preview.insertFrontmatter"
+        },
+        {
+          "command": "knotis-preview.pasteImage"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "knotis-preview.open",
+        "key": "ctrl+shift+k",
+        "mac": "cmd+shift+k",
+        "when": "editorLangId =~ /^(markdown|rmd|quarto)$/"
+      },
+      {
+        "command": "knotis-preview.backspace",
+        "key": "backspace",
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|rmd|quarto)$/"
+      },
+      {
+        "command": "knotis-preview.listTab",
+        "key": "tab",
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|rmd|quarto)$/ && !inSnippetMode && !suggestWidgetVisible && !editorTabMovesFocus"
+      },
+      {
+        "command": "knotis-preview.listOutdent",
+        "key": "shift+tab",
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|rmd|quarto)$/ && !inSnippetMode && !suggestWidgetVisible"
+      },
+      {
+        "command": "knotis-preview.toggleBold",
+        "key": "ctrl+b",
+        "mac": "cmd+b",
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|rmd|quarto)$/"
+      },
+      {
+        "command": "knotis-preview.toggleItalic",
+        "key": "ctrl+i",
+        "mac": "cmd+i",
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|rmd|quarto)$/"
+      },
+      {
+        "command": "knotis-preview.toggleHighlight",
+        "key": "ctrl+shift+h",
+        "mac": "cmd+shift+h",
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|rmd|quarto)$/"
+      },
+      {
+        "command": "knotis-preview.smartPaste",
+        "key": "ctrl+v",
+        "mac": "cmd+v",
+        "when": "editorTextFocus && editorLangId =~ /^(markdown|rmd|quarto)$/"
+      }
+    ],
+    "configuration": {
+      "title": "Knotis",
+      "properties": {
+        "knotisPreview.autoOpen": {
+          "type": "boolean",
+          "default": true,
+          "order": 1,
+          "description": "Automatically open and update the Knotis preview when a docs/*.md file is active."
+        },
+        "knotisPreview.pythonPath": {
+          "type": "string",
+          "default": "",
+          "order": 2,
+          "description": "Python executable for Zensical render. Leave empty to auto-detect the pipx Zensical venv."
+        },
+        "knotisPreview.editorSettings.tabSize": {
+          "type": "number",
+          "default": 4,
+          "order": 3,
+          "description": "Tab size applied to Markdown editors. Set to 0 to disable. Applied per-editor at open time without modifying settings.json."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "node ./node_modules/typescript/bin/tsc -p ./",
+    "watch": "node ./node_modules/typescript/bin/tsc -watch -p ./",
+    "package": "node ./node_modules/@vscode/vsce/vsce package --allow-missing-repository",
+    "sync-knotis": "echo \"Using bundled media/knotis-preview-bridge.js\"",
+    "install-local": "bash scripts/build.sh",
+    "test": "npm run compile && node --test test/*.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.74.0",
+    "@vscode/vsce": "^3.2.1",
+    "typescript": "^5.7.3"
+  }
+}

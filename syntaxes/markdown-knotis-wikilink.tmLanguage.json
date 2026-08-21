@@ -1,0 +1,13 @@
+{
+  "scopeName": "markdown.knotis.wikilink.injection",
+  "injectionSelector": "L:text.html.markdown - (markup.fenced_code.block.markdown), L:markup.raw.block.markdown",
+  "patterns": [
+    { "include": "#knotis-wikilink" }
+  ],
+  "repository": {
+    "knotis-wikilink": {
+      "match": "(?<!!)\\[\\[([^\\]]+)\\]\\]",
+      "name": "markup.inline.raw.string.markdown"
+    }
+  }
+}

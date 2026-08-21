@@ -1,0 +1,61 @@
+{
+  "scopeName": "markdown.knotis.raw-list.injection",
+  "injectionSelector": "L:text.html.markdown, L:markup.raw.block.markdown",
+  "patterns": [
+    { "include": "#knotis-indented-list-item" }
+  ],
+  "repository": {
+    "knotis-inline": {
+      "patterns": [
+        { "include": "#knotis-bold" },
+        { "include": "#knotis-italic" },
+        { "include": "#knotis-inline-code" },
+        { "include": "#knotis-image-inline" },
+        { "include": "#knotis-content-tag" }
+      ]
+    },
+    "knotis-bold": {
+      "match": "\\*\\*([^*]+)\\*\\*",
+      "captures": {
+        "0": { "name": "markup.bold.markdown" },
+        "1": { "name": "markup.bold.markdown" }
+      }
+    },
+    "knotis-italic": {
+      "match": "(?<!\\*)\\*([^*]+)\\*(?!\\*)",
+      "captures": {
+        "0": { "name": "markup.italic.markdown" },
+        "1": { "name": "markup.italic.markdown" }
+      }
+    },
+    "knotis-inline-code": {
+      "match": "(`+)([^`]+)(\\1)",
+      "captures": {
+        "1": { "name": "punctuation.definition.raw.markdown" },
+        "2": { "name": "markup.inline.raw.string.markdown" },
+        "3": { "name": "punctuation.definition.raw.markdown" }
+      }
+    },
+    "knotis-image-inline": {
+      "match": "!\\[([^\\]]*)\\]\\(([^)]+)\\)",
+      "captures": {
+        "0": { "name": "meta.image.markdown" },
+        "1": { "name": "string.other.link.description.markdown" },
+        "2": { "name": "markup.underline.link.image.markdown" }
+      }
+    },
+    "knotis-content-tag": {
+      "name": "entity.name.tag.content-tag.markdown",
+      "match": "#[A-Za-z][A-Za-z0-9_-]*"
+    },
+    "knotis-indented-list-item": {
+      "begin": "(^|\\G)(\\s+)([-+*]|\\d+\\.)(\\s+)",
+      "end": "$",
+      "beginCaptures": {
+        "3": { "name": "punctuation.definition.list.begin.markdown" }
+      },
+      "contentName": "meta.paragraph.markdown",
+      "patterns": [{ "include": "#knotis-inline" }]
+    }
+  }
+}
