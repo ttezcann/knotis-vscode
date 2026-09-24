@@ -2,6 +2,8 @@
 
 Write and preview [Knotis](https://github.com/ttezcann/knotis) sites in VS Code with a live Markdown preview and tools for outline-style authoring.
 
+[Install from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ttezcann.knotis-preview)
+
 ## Features
 
 ### Live preview
