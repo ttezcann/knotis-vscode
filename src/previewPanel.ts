@@ -199,6 +199,10 @@ export class PreviewPanel {
         typeof message.line === "number" &&
         this.contentReady
       ) {
+        // The reader scrolled the preview itself, so its position is now the one a
+        // live update must restore; keeping the last editor-sent line here made
+        // every edit snap the preview back to where the editor had last moved it.
+        this.pendingScroll = { line: message.line, topRatio: 0 };
         this.onVisibleLine?.(message.line);
         return;
       }

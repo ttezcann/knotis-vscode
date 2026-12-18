@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
-import { getTopVisibleLine } from "./editorVisibleLines";
+import { getBottomVisibleLine, getTopVisibleLine } from "./editorVisibleLines";
+import { isImageLine } from "./listLineParse";
 
 /** Minimum source-line delta before syncing again (Editor -> Preview). */
 export const LINE_SYNC_THRESHOLD = 0.25;
@@ -13,6 +14,7 @@ export interface EditorScrollTarget {
   topRatio?: number;
   /** Fractional top visible line — detects wheel scroll after topRatio saturates. */
   viewportTop?: number;
+  viewportBottom?: number;
 }
 
 export interface FractionalRevealRange {
@@ -54,17 +56,64 @@ export function editorScrollTarget(
     return undefined;
   }
 
-  // VS Code built-in markdown preview model: the preview follows the editor's
-  // TOP visible line, top-aligned. This is true for both wheel/viewport scrolls
-  // and cursor moves — the cursor position itself does not yank the preview, it
-  // only re-syncs when the viewport actually moves. Combined with instant
-  // (non-tweened) top-aligned scrolling in the webview, the preview tracks the
-  // editor 1:1: no center anchor, no animation, no jumps.
+  // The viewport drives both wheel and cursor sync. Reading the selection
+  // instead would move the preview while the editor is still in place.
   void preferSelection;
-  if (topLine === 0) {
-    return { line: 0, topRatio: 0, viewportTop: 0 };
+  return { line: topLine, topRatio: 0, viewportTop: topLine, viewportBottom: getBottomVisibleLine(editor) };
+}
+
+/** Re-revealing the same image for each preview pixel can move the editor
+ * when the sticky header reserve falls inside a wrapped line below it. */
+export function alignedFigureTarget(
+  editor: vscode.TextEditor,
+  viewport: EditorScrollTarget,
+  previewLine: number,
+): EditorScrollTarget | undefined {
+  const row = Math.floor(viewport.viewportTop ?? viewport.line);
+  if (Math.floor(previewLine) === row && isImageLine(editor.document.lineAt(row).text)) {
+    return { ...viewport, line: previewLine };
   }
-  return { line: topLine, topRatio: 0, viewportTop: topLine };
+  return undefined;
+}
+
+export function figureScrollTarget(
+  editor: vscode.TextEditor,
+  current: EditorScrollTarget,
+  previous: EditorScrollTarget | undefined,
+  source: "visible" | "selection" | "command",
+): EditorScrollTarget {
+  const top = current.viewportTop ?? current.line;
+  const row = Math.floor(top);
+  if (!isImageLine(editor.document.lineAt(row).text)) {
+    return current;
+  }
+  const halfway = row + 0.5;
+  if (source === "command") {
+    return { ...current, line: halfway };
+  }
+  const lastTop = previous?.viewportTop;
+  if (!previous || lastTop === undefined || Math.floor(lastTop) !== row) {
+    return current;
+  }
+  if (top !== lastTop) {
+    // Wrapped rows already provide finer positions. Keep moving in the same
+    // direction when a wrapped row follows an inferred halfway position.
+    const line = top > lastTop ? Math.max(top, previous.line) : Math.min(top, previous.line);
+    return { ...current, line };
+  }
+  // VS Code sometimes reports movement at the bottom while the top is still
+  // on the same row. Use that extra step to pass halfway through the image.
+  if (source === "visible" && Number.isInteger(top) &&
+      current.viewportBottom !== undefined && previous.viewportBottom !== undefined) {
+    const delta = current.viewportBottom - previous.viewportBottom;
+    if (delta > 0 && delta < 2) {
+      return { ...current, line: Math.max(halfway, previous.line) };
+    }
+    if (delta < 0 && delta > -2) {
+      return { ...current, line: previous.line > halfway ? halfway : row };
+    }
+  }
+  return { ...current, line: previous.line };
 }
 
 /** @deprecated use editorScrollTarget */
@@ -99,7 +148,7 @@ export function shouldSyncEditorTarget(
   if (!preferSelection) {
     const lastPos = last.viewportTop ?? last.line;
     const nextPos = next.viewportTop ?? next.line;
-    return nextPos !== lastPos;
+    return nextPos !== lastPos || next.line !== last.line;
   }
 
   if (shouldSyncLine(last.line, next.line, preferSelection)) {

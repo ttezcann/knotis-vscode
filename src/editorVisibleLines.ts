@@ -25,7 +25,7 @@ export function getBottomVisibleLine(editor: vscode.TextEditor): number | undefi
     return undefined;
   }
 
-  const endPosition = editor.visibleRanges[0].end;
+  const endPosition = editor.visibleRanges[editor.visibleRanges.length - 1].end;
   const lineNumber = endPosition.line;
   let text = "";
   if (lineNumber < editor.document.lineCount) {

@@ -114,3 +114,18 @@ export function parseMarkdownFrontMatter(markdown: string): MarkdownFrontMatter 
     tags: parseYamlTags(frontMatterLines),
   };
 }
+
+// zensical's Python render() expects front matter already removed (its Rust build step does
+// that), so the preview must strip it or the YAML renders as <hr><p>…</p><hr>. Lines are
+// blanked rather than dropped so source-line anchors still match the editor.
+export function blankFrontMatter(markdown: string): string {
+  const { bodyStartLine } = parseMarkdownFrontMatter(markdown);
+  if (bodyStartLine === 0) {
+    return markdown;
+  }
+  const parts = markdown.split(/(\r?\n)/);
+  for (let line = 0; line < bodyStartLine; line += 1) {
+    parts[line * 2] = "";
+  }
+  return parts.join("");
+}

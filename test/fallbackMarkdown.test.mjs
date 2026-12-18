@@ -118,6 +118,18 @@ test("fallback markdown keeps list-item fenced code as one rendered block", () =
   assert.deepEqual(rendered.blocks, [{ start: 0, end: 3 }]);
 });
 
+test("table aliases keep the label, target and adjacent description", () => {
+  const rendered = renderFallbackMarkdown([
+    "- | Control | What it does |",
+    "  | --- | --- |",
+    "  | **[[Manual saving|Save]] button** | Writes a new project file. |",
+    "  | [[Manual saving\\|Save]] | [[Undo|Back]] |",
+  ].join("\n"));
+  assert.equal(rendered.html.match(/<td>/g)?.length, 4);
+  assert.equal(rendered.html.match(/data-keyword="Manual saving"[^>]*>Save<\/span>/g)?.length, 2);
+  assert.match(rendered.html, /<strong><span[^>]+>Save<\/span> button<\/strong><\/td><td>Writes a new project file\.<\/td>/);
+});
+
 test("fallback markdown renders list-item tables as one table block", () => {
   const rendered = renderFallbackMarkdown([
     "- | id | score |",

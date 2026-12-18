@@ -69,6 +69,28 @@ test("resolveLocalAssets finds fresh packaged Knotis assets", () => {
   );
 });
 
+test("rewriteContentUrls loads both local logo files and keeps their theme selectors", () => {
+  const siteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "knotis-vscode-logos-"));
+  const logoDir = path.join(siteRoot, "docs", "assets", "0-logo");
+  fs.mkdirSync(logoDir, { recursive: true });
+  fs.writeFileSync(path.join(logoDir, "qualia-hex.png"), "");
+  fs.writeFileSync(path.join(logoDir, "qualia-hex-dark.png"), "");
+
+  const html = [
+    '<img src="assets/0-logo/qualia-hex.png#only-light" width="150">',
+    '<img src="assets/0-logo/qualia-hex-dark.png#only-dark" width="150">',
+    '<img src="assets/0-logo/qualia-hex.png?v=2&amp;x=1#only-light">',
+    '<a href="#installation">Installation</a>',
+    '<img src="https://example.org/other.png#only-light">',
+    '<img src="missing.png#only-dark">',
+  ].join("");
+
+  const rewritten = rewriteContentUrls(html, { siteRoot, docsDir: "docs" }, "index.md", (file) =>
+    `webview:${path.basename(file)}`,
+  );
+  assert.equal(rewritten, html.replaceAll("assets/0-logo/", "webview:"));
+});
+
 test("rewriteContentUrls rewrites video poster and caption track urls", () => {
   const siteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "knotis-vscode-assets-"));
   const mediaDir = path.join(siteRoot, "docs", "assets", "images", "module");

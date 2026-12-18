@@ -406,11 +406,13 @@ export function rewriteContentUrls(
           return `${attribute}="${remoteSrc}"`;
         }
       }
-      const filePath = resolvePublishedAssetPath(siteConfig, docsRelPath, value);
+      // Theme selectors such as #only-dark belong on the webview URL, not the filename.
+      const pathname = value.split(/[?#]/, 1)[0];
+      const filePath = resolvePublishedAssetPath(siteConfig, docsRelPath, pathname);
       if (!filePath) {
         return match;
       }
-      return `${attribute}="${toWebviewUri(filePath)}"`;
+      return `${attribute}="${toWebviewUri(filePath)}${value.slice(pathname.length)}"`;
     },
   );
 }

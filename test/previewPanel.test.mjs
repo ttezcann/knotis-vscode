@@ -172,6 +172,17 @@ test("a missing scroll acknowledgement reloads the current preview", () => {
   assert.match(logged.at(-1), /scroll acknowledgement timed out/);
 });
 
+test("a live update keeps the line the reader scrolled the preview to", () => {
+  const { preview, panel } = openReadyPanel();
+
+  preview.queueScrollToLine(40, false);
+  panel.webview.receive({ source: "knotis-preview", type: "visibleLine", line: 120.5 });
+  preview.showContent("lesson.md", { resourceRoots: [] }, () => "edited html");
+
+  const update = panel.webview.messages.find((message) => message.type === "updateContent");
+  assert.equal(update.line, 120.5);
+});
+
 test("clearing a document's pending scroll prevents it from reaching the next document", () => {
   const { preview, panel } = openReadyPanel();
 

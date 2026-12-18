@@ -31,7 +31,7 @@ test("moduleSlugForFile derives slug from current filename", () => {
 });
 
 test("resolvePasteImagePaths builds Knotis module image path and relative Markdown URL", () => {
-  const siteRoot = "/Users/ttezcan/Sync/09_github/01-knotis-project/ssric-reg";
+  const siteRoot = "/Users/ttezcan/sync/09_github/01-knotis-project/ssric-reg";
   const currentFile = path.join(siteRoot, "docs/modules/15.-regression-assumptions-diagnostics.md");
   const resolved = resolvePasteImagePaths(siteRoot, currentFile, {
     saveDir: DEFAULT_PASTE_IMAGE_SAVE_DIR,
@@ -128,7 +128,7 @@ test("resolvePasteImagePaths preserves mp4 and gif extensions from copied file p
 });
 
 test("resolveExistingAssetPasteImagePath links media already under docs assets", () => {
-  const siteRoot = "/Users/ttezcan/Sync/09_github/01-knotis-project/knotis-docs";
+  const siteRoot = "/Users/ttezcan/sync/09_github/01-knotis-project/knotis-docs";
   const currentFile = path.join(siteRoot, "docs/what-is-knotis.md");
   const sourcePath = path.join(siteRoot, "docs/assets/images/analyzing-arguments.mp4");
   const resolved = resolveExistingAssetPasteImagePath(siteRoot, currentFile, {

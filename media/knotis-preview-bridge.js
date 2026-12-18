@@ -30,15 +30,13 @@
     const rootSelector = options?.rootSelector ?? ".md-content__inner";
 
     let suppressUntil = 0;
-    let pendingProgrammaticEvents = 0;
-    let lastProgrammaticAt = 0;
+    let lastProgrammaticTop = null;
+    let animationFrame = null;
+    let lastFrameAt = 0;
+    let velocity = 0;
     let cachedAnchors = null;
     let cachedScrollMap = null;
     let scrollMapInvalidationTimer = null;
-
-    // Matches the extension host's SCROLL_ECHO_MS so both sides of the sync
-    // loop suppress echoes for the same window.
-    const PROGRAMMATIC_EVENT_TTL_MS = 200;
 
     function scrollRoot() {
       return document.scrollingElement || document.documentElement || document.body;
@@ -54,9 +52,7 @@
     }
 
     function setScrollY(value) {
-      const top = Math.max(0, value);
-      scrollRoot().scrollTop = top;
-      global.scrollTo(0, top);
+      global.scrollTo({ top: value, behavior: "instant" });
     }
 
     function elementTop(element) {
@@ -177,8 +173,13 @@
       if (!rendered || !source) {
         return 0;
       }
-      if (rendered.includes(source) || source.includes(rendered)) {
-        return Math.min(rendered.length, source.length) + 20;
+      // Containment only counts when the two texts are of similar length: a rendered
+      // fragment such as "example" (its table or wikilink chips stripped) is contained
+      // in many later source lines and used to pin them all to the wrong place.
+      const shorter = Math.min(rendered.length, source.length);
+      const longer = Math.max(rendered.length, source.length);
+      if ((rendered.includes(source) || source.includes(rendered)) && shorter / longer >= 0.6) {
+        return shorter + 20;
       }
       const renderedTerms = new Set(rendered.split(" ").filter((term) => term.length > 2));
       const sourceTerms = source.split(" ").filter((term) => term.length > 2);
@@ -187,7 +188,8 @@
       }
       const matches = sourceTerms.filter((term) => renderedTerms.has(term)).length;
       const ratio = matches / sourceTerms.length;
-      return ratio >= 0.75 ? matches : 0;
+      const renderedRatio = matches / renderedTerms.size;
+      return ratio >= 0.75 && renderedRatio >= 0.25 ? matches : 0;
     }
 
     function buildTextMatchedAnchors(root) {
@@ -200,6 +202,24 @@
       const anchors = [];
       let cursor = 0;
       let lastLine = -1;
+
+      // An element can only stand for a source line of its own heading section, so a
+      // loose text match can never pin lines from a section further down the page.
+      const sections = buildHeadingAnchors().filter((anchor) => Number.isFinite(anchor.top));
+      function sectionLineRange(top) {
+        let start = 0;
+        let end = Number.POSITIVE_INFINITY;
+        for (const section of sections) {
+          if (section.top <= top + 1) {
+            start = section.line;
+            end = Number.POSITIVE_INFINITY;
+          } else {
+            end = section.line;
+            break;
+          }
+        }
+        return { start, end };
+      }
 
       for (const element of root.querySelectorAll(selector)) {
         if (!(element instanceof Element)) {
@@ -214,10 +234,14 @@
         }
 
         let best = null;
+        const range = sectionLineRange(elementTop(element));
         const maxLookahead = Math.min(entries.length, cursor + 36);
         for (let index = cursor; index < maxLookahead; index += 1) {
           const entry = entries[index];
           if (entry.line <= lastLine) {
+            continue;
+          }
+          if (entry.line < range.start || entry.line >= range.end) {
             continue;
           }
           const score = matchScore(rendered, entry.text);
@@ -332,7 +356,17 @@
           element,
         });
       }
-      return anchors.sort((left, right) => left.line - right.line);
+      anchors.sort((left, right) => left.line - right.line);
+      // The .heading-flow wrapper holds the whole section, subsections included, so its
+      // bottom is far below this heading's own lines; a line just before a subheading
+      // then mapped to the end of the parent section. End each span at the next heading.
+      for (let index = 0; index + 1 < anchors.length; index += 1) {
+        const nextTop = anchors[index + 1].top;
+        if (nextTop > anchors[index].top && anchors[index].bottom > nextTop) {
+          anchors[index].bottom = nextTop;
+        }
+      }
+      return anchors;
     }
 
     function trustSourceSpanAnchors() {
@@ -380,6 +414,13 @@
     function getAnchors(force) {
       if (force || !cachedAnchors) {
         cachedAnchors = buildAnchorMap();
+        // Bound the introduction in both directions without counting it as a
+        // heading when choosing the map. Otherwise the first heading wins
+        // even when a bullet above it has an exact text match.
+        const first = cachedAnchors[0];
+        if (first?.type === "heading" && first.line > 0) {
+          cachedAnchors.unshift({ line: 0, endLine: 0, top: 0, bottom: 0, type: "start" });
+        }
       }
       return cachedAnchors;
     }
@@ -448,6 +489,14 @@
 
       const byLine = new Map();
       recordScrollPoint(byLine, 0, 0, 9);
+
+      // A heading's text can sit below its section wrapper. Interpolate to
+      // the same position used for the exact heading to avoid a backward step.
+      for (const anchor of getAnchors(false)) {
+        if (anchor.type === "heading") {
+          recordScrollPoint(byLine, anchor.line, anchor.top, 9);
+        }
+      }
 
       for (const anchor of buildTextMatchedAnchors(root)) {
         recordScrollPoint(byLine, anchor.line, Math.round(anchor.top), 8);
@@ -596,6 +645,11 @@
       const span = scrollMap[high] - scrollMap[low];
       if (span <= 0) {
         return low;
+      }
+      // Dense anchors are rounded to CSS pixels. Flooring a value like 34.999
+      // would reveal the previous image when its following text is already at top.
+      if (scrollMap[high] - pixelY <= 0.5) {
+        return high;
       }
       const ratio = (pixelY - scrollMap[low]) / span;
       return low + (high - low) * ratio;
@@ -753,42 +807,61 @@
       return lineAtPixelYFromAnchors(pixelY, resolvedAnchors, endY);
     }
 
-    /**
-     * VS Code-style loop guard, counter-based (mirrors scrollDisabledCount in
-     * vscode's markdown-language-features preview): each programmatic scroll
-     * write expects exactly one scroll event, which the listener consumes via
-     * isProgrammaticScrollEvent(). A counter, unlike a fixed time window,
-     * still catches events the browser delivers late under layout load — the
-     * old 60ms window leaked those back to the editor as echo scrolls. The
-     * TTL only reaps counters whose event never arrived.
-     */
-    function beginProgrammaticScroll() {
-      pendingProgrammaticEvents += 1;
-      lastProgrammaticAt = Date.now();
-    }
-
-    /**
-     * Programmatic scroll write. Only registers an expected event when the
-     * position actually changes: a same-position write emits no scroll event,
-     * and a counter with no matching event would swallow the user's next
-     * genuine scroll.
-     */
-    function programmaticSetScrollY(value) {
-      const top = Math.max(0, value);
-      if (Math.abs(top - currentScrollY()) >= 0.5) {
-        beginProgrammaticScroll();
-      }
+    function programmaticSetScrollY(top) {
+      const previous = currentScrollY();
       setScrollY(top);
+      const landed = currentScrollY();
+      if (landed !== previous) {
+        lastProgrammaticTop = landed;
+      }
     }
 
-    /** Instant model: there is no tween to cancel; kept for API compatibility. */
     function cancelAnimation() {
-      suppressUntil = 0;
-      pendingProgrammaticEvents = 0;
+      if (animationFrame !== null) {
+        global.cancelAnimationFrame(animationFrame);
+        animationFrame = null;
+      }
     }
 
     function isAnimating() {
-      return false;
+      return animationFrame !== null;
+    }
+
+    function moveToScrollY(value, smooth, line) {
+      const retargeting = isAnimating();
+      cancelAnimation();
+      const root = scrollRoot();
+      const target = Math.max(0, Math.min(value, root.scrollHeight - root.clientHeight));
+      const start = currentScrollY();
+      const distance = target - start;
+      const pixels = Math.abs(distance);
+      // A single image can span several screens in a short window.
+      if (!smooth || smoothMs <= 0 || pixels < 1 ||
+          (pixels > global.innerHeight * 2 && Math.abs(line - visibleLineAtTop()) > 1.01) ||
+          global.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        programmaticSetScrollY(target);
+        return;
+      }
+
+      // Short text steps should settle quickly. Carry motion across successive
+      // editor reports, even if they arrive just before every animation frame.
+      const duration = Math.min(smoothMs, 60 + pixels / 5);
+      const now = global.performance.now();
+      const startedAt = retargeting ? Math.max(now - 32, lastFrameAt) : now;
+      // Cubic Hermite interpolation ends at rest. A starting slope in [0,3]
+      // keeps the path monotone and drops old momentum on a direction change.
+      const slope = retargeting ? Math.min(3, Math.max(0, velocity * duration / distance)) : 0;
+      lastFrameAt = startedAt;
+      velocity = slope * distance / duration;
+      function step(now) {
+        const t = Math.max(0, Math.min(1, (now - startedAt) / duration));
+        const eased = t * t * (3 - 2 * t) + slope * t * (1 - t) ** 2;
+        velocity = distance / duration * (1 - t) * (6 * t + slope * (1 - 3 * t));
+        lastFrameAt = Math.max(startedAt, now);
+        programmaticSetScrollY(t === 1 ? target : start + distance * eased);
+        animationFrame = t < 1 ? global.requestAnimationFrame(step) : null;
+      }
+      animationFrame = global.requestAnimationFrame(step);
     }
 
     function pixelYForLineTopAligned(line, forceRemeasure) {
@@ -798,12 +871,7 @@
       return linePixelYForLine(line, anchors, contentEndY(root), forceRemeasure);
     }
 
-    /**
-     * Editor -> preview: reveal a source line at the TOP of the preview
-     * viewport, instantly. This is the vscode built-in markdown preview model:
-     * no tween, top-aligned, so the preview tracks the editor 1:1 and feels
-     * glued rather than snapping/animating across gaps.
-     */
+    /** Editor -> preview: settle with the matching source line at the top. */
     function scrollToLine(line, scrollOptions) {
       if (!Number.isFinite(line)) {
         return false;
@@ -814,11 +882,11 @@
         return false;
       }
       if (line <= 0) {
-        programmaticSetScrollY(0);
+        moveToScrollY(0, scrollOptions?.smooth, 0);
         return true;
       }
       const pixelY = pixelYForLineTopAligned(line, forceRemeasure);
-      programmaticSetScrollY(Math.max(0, pixelY - anchorY));
+      moveToScrollY(pixelY - anchorY, scrollOptions?.smooth, line);
       return true;
     }
 
@@ -869,17 +937,11 @@
     }
 
     function isProgrammaticScrollEvent() {
-      if (pendingProgrammaticEvents <= 0) {
-        return false;
-      }
-      if (Date.now() - lastProgrammaticAt > PROGRAMMATIC_EVENT_TTL_MS) {
-        // The expected event never arrived (browser coalesced it); reap the
-        // stale counter so it cannot swallow a genuine user scroll.
-        pendingProgrammaticEvents = 0;
-        return false;
-      }
-      pendingProgrammaticEvents -= 1;
-      return true;
+      // Frames can be coalesced into a single event. Compare where the preview
+      // actually landed so the next real user scroll can take over immediately.
+      const matches = currentScrollY() === lastProgrammaticTop;
+      lastProgrammaticTop = null;
+      return matches;
     }
 
     function markSuppressed(durationMs) {

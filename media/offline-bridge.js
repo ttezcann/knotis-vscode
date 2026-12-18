@@ -5,20 +5,22 @@
 
   const scroll = window.__knotisPreviewScroll.createPreviewScroll({
     anchorY: 0,
-    smoothMs: 120,
+    smoothMs: 240,
   });
 
   let pendingScroll = null;
   let lastReportedLine = -1;
   let activeAnchorTopRatio = undefined;
   let contentReady = false;
+  let scrollReportTimer = null;
+  let lastScrollReportAt = 0;
 
   function readInitialScrollLine() {
     const raw = document.body.getAttribute("data-knotis-scroll-line");
     if (raw == null) {
       return null;
     }
-    const line = Number.parseInt(raw, 10);
+    const line = Number(raw);
     return Number.isFinite(line) ? line : null;
   }
 
@@ -43,6 +45,13 @@
     if (Number.isFinite(topRatio)) {
       activeAnchorTopRatio = topRatio;
     }
+    // A trailing preview report would otherwise send the intermediate position
+    // back to the editor after it has taken over.
+    if (scrollReportTimer !== null) {
+      window.clearTimeout(scrollReportTimer);
+      scrollReportTimer = null;
+    }
+    lastReportedLine = -1;
     const ok = scroll.scrollToLine(line, { smooth, forceRemeasure, topRatio });
     reportScrollApplied(line, ok, requestId);
     return ok;
@@ -55,7 +64,7 @@
   // scrolled away.
   function scheduleScrollRetries() {
     window.setTimeout(() => {
-      if (!pendingScroll) {
+      if (!pendingScroll || scroll.isAnimating()) {
         return;
       }
       scroll.invalidateAnchorMap();
@@ -593,9 +602,6 @@
     }
   });
 
-  let scrollReportTimer = null;
-  let lastScrollReportAt = 0;
-
   function reportVisibleLineFromPreview() {
     if (!contentReady || scroll.isSuppressed()) {
       return;
@@ -635,6 +641,18 @@
     }, remaining);
   }
 
+  function stopFollowingEditor() {
+    scroll.cancelAnimation();
+    pendingScroll = null;
+    activeAnchorTopRatio = undefined;
+  }
+
+  for (const event of ["wheel", "touchmove"]) {
+    window.addEventListener(event, () => {
+      if (scroll.isAnimating()) stopFollowingEditor();
+    }, { passive: true });
+  }
+
   window.addEventListener(
     "scroll",
     () => {
@@ -644,16 +662,12 @@
       if (scroll.isProgrammaticScrollEvent()) {
         return;
       }
-      if (scroll.isAnimating()) {
-        scroll.cancelAnimation();
-      }
       if (scroll.isSuppressed()) {
         return;
       }
       // A genuine user scroll takes over: drop the last editor-driven target
       // so retries and resize re-anchoring stop pulling the preview back.
-      pendingScroll = null;
-      activeAnchorTopRatio = undefined;
+      stopFollowingEditor();
       scheduleVisibleLineReport();
     },
     { passive: true },
@@ -673,7 +687,7 @@
         resizeDebounceTimer = null;
         scroll.invalidateAnchorMap();
         if (contentReady && pendingScroll) {
-          applyScroll(pendingScroll.line, false, true, pendingScroll.topRatio);
+          applyScroll(pendingScroll.line, scroll.isAnimating(), true, pendingScroll.topRatio);
         }
       }, 100);
     });

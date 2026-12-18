@@ -28,7 +28,7 @@ function uniqueSlug(base: string, used: Map<string, number>): string {
 }
 
 function renderWikilink(raw: string): string {
-  const parts = raw.split("|");
+  const parts = raw.replace(/\\\|/g, "|").split("|");
   const keyword = (parts[0] ?? "").trim();
   const label = (parts.slice(1).join("|") || keyword).trim();
   if (!keyword) {
@@ -37,8 +37,7 @@ function renderWikilink(raw: string): string {
   return `<span class="wikilink wikilink--inline" data-keyword="${escapeHtml(keyword)}" role="button" tabindex="0">${escapeHtml(label)}</span>`;
 }
 
-function renderInlineText(value: string): string {
-  const codeSpans: string[] = [];
+function renderInlineText(value: string, codeSpans: string[] = []): string {
   const protectedValue = value.replace(/`([^`\n]+)`/g, (_match, code) => {
     const token = `\u0000CODE${codeSpans.length}\u0000`;
     codeSpans.push(`<code>${escapeHtml(code)}</code>`);
@@ -59,7 +58,7 @@ function renderInlineText(value: string): string {
     } else if (match[6] !== undefined) {
       html += `<mark>${escapeHtml(match[6])}</mark>`;
     } else if (match[8] !== undefined) {
-      html += `<strong>${escapeHtml(match[8])}</strong>`;
+      html += `<strong>${renderInlineText(match[8], codeSpans)}</strong>`;
     } else if (match[10] !== undefined) {
       html += escapeHtml(match[9]);
       html += `<span class="content-tag" data-content-tag="${escapeHtml(match[10])}" role="button" tabindex="0">${escapeHtml(match[10])}</span>`;
@@ -386,14 +385,21 @@ function scanFenceBlocks(markdown: string, lineOffset = 0): SourceBlockSpan[] {
   return blocks;
 }
 
+function splitTableCells(line: string): string[] {
+  const row = line.trim().replace(/^\||\|$/g, "");
+  const cells: string[] = [];
+  let start = 0;
+  for (const token of row.matchAll(/(`+).*?\1|\[\[[^\]]+\]\]|\\\||\|/g)) {
+    if (token[0] !== "|") continue;
+    cells.push(row.slice(start, token.index).trim());
+    start = token.index + 1;
+  }
+  cells.push(row.slice(start).trim());
+  return cells;
+}
+
 function renderTable(lines: string[], start: number): string {
-  const rows = lines.map((line) =>
-    line
-      .trim()
-      .replace(/^\||\|$/g, "")
-      .split("|")
-      .map((cell) => cell.trim()),
-  );
+  const rows = lines.map(splitTableCells);
   const hasSeparator = rows.length > 1 && rows[1].every((cell) => /^:?-{3,}:?$/.test(cell));
   const head = hasSeparator ? rows[0] : undefined;
   const body = hasSeparator ? rows.slice(2) : rows;

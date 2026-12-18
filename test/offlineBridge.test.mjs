@@ -514,13 +514,15 @@ function runScrollRetryFixture() {
   const listeners = new Map();
   const messages = [];
   const timers = [];
-  const state = { suppressed: false, scrollToLineCalls: 0 };
+  const state = { suppressed: false, animating: false, scrollToLineCalls: 0 };
 
   const scroll = {
-    cancelAnimation() {},
+    cancelAnimation() {
+      state.animating = false;
+    },
     invalidateAnchorMap() {},
     isAnimating() {
-      return false;
+      return state.animating;
     },
     isProgrammaticScrollEvent() {
       return false;
@@ -550,7 +552,9 @@ function runScrollRetryFixture() {
     addEventListener(type, listener) {
       listeners.set(type, listener);
     },
-    clearTimeout() {},
+    clearTimeout(id) {
+      if (timers[id - 1]) timers[id - 1].cancelled = true;
+    },
     requestAnimationFrame(callback) {
       callback();
     },
@@ -594,6 +598,7 @@ function runScrollRetryFixture() {
       };
     },
     console,
+    Date: { now: () => 1000 },
     document,
     MutationObserver,
     window,
@@ -615,6 +620,29 @@ test("safety-net retry re-applies the pending scroll when the user has not scrol
   assert.ok(retryTimer);
   retryTimer.callback();
   assert.equal(state.scrollToLineCalls, callsAfterReady + 1);
+});
+
+test("a new editor target cancels a queued preview report", () => {
+  const { listeners, timers, messages } = runScrollRetryFixture();
+  listeners.get("scroll")();
+  listeners.get("scroll")();
+  const trailing = timers.find(({ delay }) => delay === 50);
+  assert.ok(trailing);
+  listeners.get("message")({
+    data: { source: "knotis-preview-extension", type: "scrollToLine", line: 23, smooth: true },
+  });
+  assert.equal(trailing.cancelled, true);
+  assert.equal(messages.filter(({ type }) => type === "visibleLine").length, 1);
+});
+
+test("wheel input in the preview interrupts an editor-driven animation", () => {
+  const { listeners, timers, state } = runScrollRetryFixture();
+  state.animating = true;
+  listeners.get("wheel")();
+  assert.equal(state.animating, false);
+  const calls = state.scrollToLineCalls;
+  timers.find(({ delay }) => delay === 300).callback();
+  assert.equal(state.scrollToLineCalls, calls);
 });
 
 test("a genuine user scroll clears the pending target so retries stop yanking back", () => {

@@ -8,7 +8,14 @@ import type { ContentTagColorRule } from "./offlineHtml";
 import { buildPreviewErrorHtml } from "./errorHtml";
 import { OfflineRenderError, renderMarkdownContent } from "./offlineRender";
 import { revealEditorLine, revealEditorLineContinuous } from "./lineSync";
-import { editorScrollTarget, shouldSyncEditorTarget, CURSOR_VIEWPORT_LAG_LINES } from "./scrollSync";
+import {
+  alignedFigureTarget,
+  editorScrollTarget,
+  figureScrollTarget,
+  shouldSyncEditorTarget,
+  CURSOR_VIEWPORT_LAG_LINES,
+} from "./scrollSync";
+import { RevealReserve, stickyScrollSeed } from "./revealReserve";
 import type { EditorScrollTarget } from "./scrollSync";
 import { canSyncEditorToPreview, canSyncPreviewToEditor, scrollSyncSettings } from "./scrollSettings";
 import { knotisOutput, logPreview } from "./output";
@@ -21,7 +28,7 @@ import { findSiteConfig } from "./siteConfig";
 import { registerAutoBullets } from "./autoBullets";
 import { toggleBulletList, toggleNumberedList } from "./listTransform";
 import { isKnotisMarkdownLanguage } from "./markdownLanguages";
-import { toggleBold, toggleHighlight, toggleItalic, toggleWikilink } from "./markdownFormat";
+import { setHeadingLevel, toggleBold, toggleHighlight, toggleItalic, toggleWikilink } from "./markdownFormat";
 import { migrateLegacySettings } from "./settingsMigration";
 import { insertFrontmatter } from "./insertFrontmatter";
 import { pasteImageFromClipboard, registerKnotisMediaPasteProvider, smartPaste } from "./pasteImage";
@@ -33,8 +40,6 @@ const KNOTIS_PREVIEW_TAB_LABEL = "Knotis";
 
 let suppressEditorSyncUntil = 0;
 let selectionScrollSyncTimer: ReturnType<typeof setTimeout> | undefined;
-let visibleScrollSyncTimer: ReturnType<typeof setTimeout> | undefined;
-let pendingVisibleScrollEditor: vscode.TextEditor | undefined;
 const liveUpdateTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let activePreviewDocsPath: string | undefined;
 let activeTrustDataLine = false;
@@ -45,6 +50,9 @@ const SCROLL_ECHO_MS = 200;
 let lastSentEditorScroll: EditorScrollTarget | undefined;
 let lastPreviewLine = -1;
 let pendingEditorScroll: EditorScrollTarget | undefined;
+const revealReserve = new RevealReserve();
+let previewRevealTimer: ReturnType<typeof setTimeout> | undefined;
+const REVEAL_SETTLE_MS = 55;
 // Monotonic id per render request; a finished render whose id is stale (a
 // newer render started while it was awaiting Python) must not reach the
 // panel, or an out-of-order response would clobber newer content.
@@ -146,6 +154,7 @@ async function closeAllKnotisPreviewTabs(): Promise<void> {
 }
 
 function resetPreviewTracking(): void {
+  clearTimeout(previewRevealTimer);
   activePreviewDocsPath = undefined;
   activeTrustDataLine = false;
   lastSentEditorScroll = undefined;
@@ -168,6 +177,8 @@ function beginPreviewSession(docsRelPath: string, manual: boolean): void {
     lastPreviewLine = -1;
     pendingEditorScroll = undefined;
     suppressEditorSyncUntil = 0;
+    clearTimeout(previewRevealTimer);
+    revealReserve.reset();
     PreviewPanel.getInstance().clearPendingScroll();
   }
   previewSessionActive = true;
@@ -244,15 +255,45 @@ function showPreviewError(
   logPreview(`Opened error panel for ${target.docsRelPath}`);
 }
 
+function revealPreviewPosition(
+  editor: vscode.TextEditor,
+  desiredLine: number,
+  requestedLine: number,
+  remainingCorrections = 2,
+): void {
+  clearTimeout(previewRevealTimer);
+  suppressEditorSyncUntil = Date.now() + SCROLL_ECHO_MS;
+  revealEditorLineContinuous(editor, requestedLine);
+  previewRevealTimer = setTimeout(() => {
+    const landed = editorScrollTarget(editor, false);
+    if (!landed || !previewSessionActive || activeMarkdownEditorFor(editor.document) !== editor) {
+      return;
+    }
+    lastSentEditorScroll = alignedFigureTarget(editor, landed, desiredLine) ?? landed;
+    const lineCount = editor.document.lineCount;
+    const lastVisibleLine = editor.visibleRanges.at(-1)?.end.line ?? 0;
+    revealReserve.learn(requestedLine, landed.line, lastVisibleLine >= lineCount - 1);
+    const correctedLine = revealReserve.correctRevealLine(
+      desiredLine, requestedLine, landed.line, lineCount,
+    );
+    if (correctedLine !== undefined && remainingCorrections > 0) {
+      revealPreviewPosition(editor, desiredLine, correctedLine, remainingCorrections - 1);
+    } else if (Math.floor(landed.line) === Math.floor(desiredLine)) {
+      // The landed viewport is now recorded, so a new editor step is safe.
+      suppressEditorSyncUntil = 0;
+    }
+  }, REVEAL_SETTLE_MS);
+}
+
 function syncEditorToPreview(
   editor: vscode.TextEditor,
-  options: { useCursorLine: boolean; smooth: boolean },
+  options: { useCursorLine: boolean; smooth: boolean; figureCommand?: boolean },
 ): void {
   const settings = scrollSyncSettings();
   if (!canSyncEditorToPreview(settings)) {
     return;
   }
-  if (Date.now() < suppressEditorSyncUntil) {
+  if (!options.figureCommand && Date.now() < suppressEditorSyncUntil) {
     return;
   }
   if (activePreviewDocsPath) {
@@ -262,8 +303,8 @@ function syncEditorToPreview(
     }
   }
 
-  const scrollTarget = editorScrollTarget(editor, options.useCursorLine);
-  if (!scrollTarget) {
+  const viewport = editorScrollTarget(editor, options.useCursorLine);
+  if (!viewport) {
     return;
   }
 
@@ -271,13 +312,29 @@ function syncEditorToPreview(
     const viewportTarget = editorScrollTarget(editor, false);
     if (
       viewportTarget &&
-      Math.abs(scrollTarget.line - viewportTarget.line) > CURSOR_VIEWPORT_LAG_LINES
+      Math.abs(viewport.line - viewportTarget.line) > CURSOR_VIEWPORT_LAG_LINES
     ) {
       return;
     }
   }
 
+  const scrollTarget = figureScrollTarget(
+    editor,
+    viewport,
+    lastSentEditorScroll,
+    options.figureCommand ? "command" : options.useCursorLine ? "selection" : "visible",
+  );
+  if (options.figureCommand && scrollTarget === viewport) {
+    void vscode.window.showInformationMessage(
+      "Scroll until the image's Markdown line is at the top of the editor, then run this command.",
+    );
+    return;
+  }
   if (!shouldSyncEditorTarget(lastSentEditorScroll, scrollTarget, options.useCursorLine)) {
+    if (scrollTarget.line === lastSentEditorScroll?.line &&
+        scrollTarget.viewportTop === lastSentEditorScroll.viewportTop) {
+      lastSentEditorScroll = scrollTarget;
+    }
     return;
   }
 
@@ -318,20 +375,9 @@ function scheduleEditorToPreviewSync(
   }
 
   if (kind === "visible") {
-    pendingVisibleScrollEditor = editor;
-    if (!visibleScrollSyncTimer) {
-      visibleScrollSyncTimer = setTimeout(() => {
-        visibleScrollSyncTimer = undefined;
-        const pendingEditor = pendingVisibleScrollEditor;
-        pendingVisibleScrollEditor = undefined;
-        if (pendingEditor) {
-          syncEditorToPreview(pendingEditor, {
-            useCursorLine: false,
-            smooth: false,
-          });
-        }
-      }, 50);
-    }
+    // The editor's ranges are live. A delayed read can lose the only
+    // intermediate position VS Code reports while crossing an image.
+    syncEditorToPreview(editor, { useCursorLine: false, smooth: true });
     return;
   }
 
@@ -426,6 +472,9 @@ async function renderIntoPanel(
     }
   });
   panel.setOnVisibleLine((line) => {
+    // Renders restore the preview to pendingEditorScroll; after the reader scrolls
+    // the preview, that must be the preview's own line, not the editor's last one.
+    pendingEditorScroll = { line, topRatio: 0, viewportTop: line };
     if (!canSyncPreviewToEditor()) {
       return;
     }
@@ -437,18 +486,35 @@ async function renderIntoPanel(
       return;
     }
     lastPreviewLine = line;
+    const viewport = editorScrollTarget(activeEditor, false);
+    const aligned = viewport && alignedFigureTarget(activeEditor, viewport, line);
+    if (aligned) {
+      clearTimeout(previewRevealTimer);
+      lastSentEditorScroll = aligned;
+      suppressEditorSyncUntil = 0;
+      return;
+    }
     // Top-aligned model: the editor reveals `line` AtTop, so afterwards the
     // editor's top visible line ≈ line. Record that as the last sent target so
     // shouldSyncEditorTarget doesn't fire a spurious echo when suppression ends.
     lastSentEditorScroll = { line, topRatio: 0, viewportTop: line };
-    suppressEditorSyncUntil = Date.now() + SCROLL_ECHO_MS;
-    revealEditorLineContinuous(activeEditor, line);
+    const sticky = vscode.workspace.getConfiguration("editor.stickyScroll", document.uri);
+    const revealLine = revealReserve.revealLineFor(
+      line,
+      document.lineCount,
+      stickyScrollSeed({
+        enabled: sticky.get<boolean>("enabled"),
+        maxLineCount: sticky.get<number>("maxLineCount"),
+      }),
+    );
+    revealPreviewPosition(activeEditor, line, revealLine);
   });
   panel.setOnRevealLine((line) => {
     const activeEditor = activeMarkdownEditorFor(document);
     if (!activeEditor) {
       return;
     }
+    clearTimeout(previewRevealTimer);
     lastPreviewLine = line;
     lastSentEditorScroll = { line };
     suppressEditorSyncUntil = Date.now() + SCROLL_ECHO_MS;
@@ -820,6 +886,15 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("knotis-preview.refresh", () => {
       void refreshPreview(context.extensionUri);
     }),
+    vscode.commands.registerCommand("knotis-preview.scrollFigureHalfway", () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || !previewSessionActive || !PreviewPanel.getInstance().hasPanel()) {
+        void vscode.window.showInformationMessage("Open the Knotis preview beside the Markdown editor first.");
+        return;
+      }
+      clearTimeout(previewRevealTimer);
+      syncEditorToPreview(editor, { useCursorLine: false, smooth: true, figureCommand: true });
+    }),
     vscode.commands.registerCommand("knotis-preview.checkSetup", () => {
       void checkSetup();
     }),
@@ -841,6 +916,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("knotis-preview.toggleHighlight", () => {
       void toggleHighlight();
     }),
+    ...[1, 2, 3, 4, 5, 6].map((level) =>
+      vscode.commands.registerCommand(`knotis-preview.heading${level}`, () => {
+        void setHeadingLevel(level);
+      }),
+    ),
     vscode.commands.registerCommand("knotis-preview.insertFrontmatter", () => {
       void insertFrontmatter();
     }),

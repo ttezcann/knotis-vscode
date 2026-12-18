@@ -2,7 +2,7 @@
   "name": "knotis-preview",
   "displayName": "Knotis",
   "description": "Preview Knotis site Markdown with scroll sync and Knotis-aware editing.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "ttezcann",
   "license": "MIT",
   "repository": {
@@ -120,6 +120,11 @@
         "title": "Knotis: Refresh"
       },
       {
+        "command": "knotis-preview.scrollFigureHalfway",
+        "title": "Knotis: Scroll Figure Halfway",
+        "enablement": "editorLangId =~ /^(markdown|rmd|quarto)$/"
+      },
+      {
         "command": "knotis-preview.checkSetup",
         "title": "Knotis: Check Setup"
       },
@@ -171,6 +176,30 @@
         "command": "knotis-preview.pasteImage",
         "title": "Knotis: Paste Image",
         "icon": "$(file-media)"
+      },
+      {
+        "command": "knotis-preview.heading1",
+        "title": "Knotis: Heading 1"
+      },
+      {
+        "command": "knotis-preview.heading2",
+        "title": "Knotis: Heading 2"
+      },
+      {
+        "command": "knotis-preview.heading3",
+        "title": "Knotis: Heading 3"
+      },
+      {
+        "command": "knotis-preview.heading4",
+        "title": "Knotis: Heading 4"
+      },
+      {
+        "command": "knotis-preview.heading5",
+        "title": "Knotis: Heading 5"
+      },
+      {
+        "command": "knotis-preview.heading6",
+        "title": "Knotis: Heading 6"
       }
     ],
     "menus": {
@@ -260,6 +289,30 @@
         },
         {
           "command": "knotis-preview.pasteImage"
+        },
+        {
+          "command": "knotis-preview.heading1",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/"
+        },
+        {
+          "command": "knotis-preview.heading2",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/"
+        },
+        {
+          "command": "knotis-preview.heading3",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/"
+        },
+        {
+          "command": "knotis-preview.heading4",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/"
+        },
+        {
+          "command": "knotis-preview.heading5",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/"
+        },
+        {
+          "command": "knotis-preview.heading6",
+          "when": "editorLangId =~ /^(markdown|rmd|quarto)$/"
         }
       ]
     },
@@ -323,7 +376,7 @@
           "type": "string",
           "default": "",
           "order": 2,
-          "description": "Python executable for Zensical render. Leave empty to auto-detect the pipx Zensical venv."
+          "description": "Python executable for Zensical render. Leave empty to auto-detect the pipx Zensical venv or the Homebrew Knotis install."
         },
         "knotisPreview.editorSettings.tabSize": {
           "type": "number",
@@ -346,6 +399,8 @@
     "@types/node": "^22.10.0",
     "@types/vscode": "^1.74.0",
     "@vscode/vsce": "^3.2.1",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
   }
 }

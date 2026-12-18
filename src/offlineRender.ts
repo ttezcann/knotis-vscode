@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import { resolveZensicalPython, zensicalPythonHint } from "./pythonResolve";
 import { logPreview } from "./output";
 import { renderFallbackMarkdown } from "./fallbackMarkdown";
-import { parseMarkdownFrontMatter } from "./frontMatter";
+import { blankFrontMatter, parseMarkdownFrontMatter } from "./frontMatter";
 import { preserveEmptyListItems } from "./previewMarkdown";
 import { RenderWorkerError, renderViaWorker } from "./renderWorker";
 
@@ -370,7 +370,7 @@ async function renderZensicalMarkdownContent(
   markdown: string,
 ): Promise<OfflineRenderResult> {
   const python = getPythonExecutable();
-  const prepared = preserveEmptyListItems(markdown);
+  const prepared = preserveEmptyListItems(blankFrontMatter(markdown));
 
   try {
     const payload = await renderViaWorker({

@@ -18,20 +18,21 @@
       "contentName": "meta.embedded.block.r",
       "patterns": [
         { "include": "source.r" },
-        { "include": "source.r.syntax" }
+        { "include": "source.r.syntax" },
+        { "match": "(?!)" }
       ]
     },
     "knotis-fence-content-python": {
       "begin": "(^|\\G)(\\s*)(.*)",
       "while": "(^|\\G)(?!\\s*```\\s*$)",
       "contentName": "meta.embedded.block.python",
-      "patterns": [{ "include": "source.python" }]
+      "patterns": [{ "include": "source.python" }, { "match": "(?!)" }]
     },
     "knotis-fence-content-shell": {
       "begin": "(^|\\G)(\\s*)(.*)",
       "while": "(^|\\G)(?!\\s*```\\s*$)",
       "contentName": "meta.embedded.block.shellscript",
-      "patterns": [{ "include": "source.shell" }]
+      "patterns": [{ "include": "source.shell" }, { "match": "(?!)" }]
     },
     "knotis-fence-content-mermaid": {
       "begin": "(^|\\G)(\\s*)(.*)",
@@ -39,7 +40,8 @@
       "contentName": "meta.embedded.block.mermaid",
       "patterns": [
         { "include": "source.mermaid" },
-        { "include": "text.mermaid" }
+        { "include": "text.mermaid" },
+        { "match": "(?!)" }
       ]
     },
     "knotis-list-fence-r": {
@@ -115,7 +117,7 @@
           "begin": "(^|\\G)(\\s*)(.*)",
           "while": "(^|\\G)(?!\\s*```\\s*$)",
           "contentName": "meta.embedded.block.$4",
-          "patterns": [{ "include": "source.$4" }]
+          "patterns": [{ "include": "source.$4" }, { "match": "(?!)" }]
         }
       ]
     },
@@ -164,7 +166,7 @@
           "begin": "(^|\\G)(\\s*)(.*)",
           "while": "(^|\\G)(?!\\s*```\\s*$)",
           "contentName": "meta.embedded.block.$4",
-          "patterns": [{ "include": "source.$4" }]
+          "patterns": [{ "include": "source.$4" }, { "match": "(?!)" }]
         }
       ]
     }

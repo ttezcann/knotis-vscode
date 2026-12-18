@@ -5,7 +5,9 @@ import {
   getTopVisibleLine,
 } from "../out/editorVisibleLines.js";
 import {
+  alignedFigureTarget,
   editorScrollTarget,
+  figureScrollTarget,
   fractionalRevealRange,
   shouldSyncEditorTarget,
 } from "../out/scrollSync.js";
@@ -54,6 +56,66 @@ describe("editorVisibleLines", () => {
     const bottom = getBottomVisibleLine(editor);
     assert.ok(bottom !== undefined);
     assert.ok(Math.abs(bottom - 0.375) < 0.01);
+  });
+});
+
+describe("scrolling within an image source line", () => {
+  const lines = Array.from({ length: 60 }, (_, index) => `line ${index}`);
+  lines[34] = "    - ![Working hypothesis](../assets/working-hypothesis.png)";
+  function at(line, bottom, character = 0) {
+    const editor = mockEditor({
+      lines,
+      visibleStart: { line, character },
+      visibleEnd: { line: bottom },
+      activeLine: 14,
+    });
+    return { editor, target: editorScrollTarget(editor, false) };
+  }
+
+  it("starts at the top of the image and restores the next text line on exit", () => {
+    const before = at(33, 50);
+    const entry = at(34, 51);
+    const next = at(35, 53);
+    assert.equal(figureScrollTarget(entry.editor, entry.target, before.target, "visible").line, 34);
+    assert.equal(figureScrollTarget(next.editor, next.target, entry.target, "visible").line, 35);
+  });
+
+  it("uses a small range change at the bottom to reach halfway with the same top line", () => {
+    const first = at(34, 51);
+    const second = at(34, 52);
+    const middle = figureScrollTarget(second.editor, second.target, first.target, "visible");
+    assert.equal(middle.line, 34.5);
+    assert.equal(shouldSyncEditorTarget(first.target, middle, false), true);
+    assert.equal(figureScrollTarget(first.editor, first.target, middle, "visible").line, 34);
+    assert.equal(figureScrollTarget(first.editor, first.target, middle, "selection").line, 34.5);
+  });
+
+  it("leaves normal prose and large viewport changes at their regular positions", () => {
+    const prose = at(35, 52);
+    const larger = at(34, 57);
+    assert.equal(figureScrollTarget(prose.editor, prose.target, at(35, 51).target, "visible").line, 35);
+    assert.equal(figureScrollTarget(larger.editor, larger.target, at(34, 51).target, "visible").line, 34);
+  });
+
+  it("reaches halfway by command without a visible-range change", () => {
+    const { editor, target } = at(34, 51);
+    const middle = figureScrollTarget(editor, target, target, "command");
+    assert.equal(middle.line, 34.5);
+    assert.equal(middle.viewportTop, 34);
+  });
+
+  it("keeps the editor still as the preview crosses the same image, then follows the next text", () => {
+    const { editor, target } = at(34, 51);
+    for (const line of [34.08, 34.5, 34.92, 34.35]) {
+      const aligned = alignedFigureTarget(editor, target, line);
+      assert.equal(aligned.line, line);
+      assert.equal(aligned.viewportTop, 34);
+      assert.equal(figureScrollTarget(editor, target, aligned, "visible").line, line);
+      assert.equal(figureScrollTarget(editor, target, aligned, "selection").line, line);
+      assert.equal(figureScrollTarget(editor, at(35, 52).target, aligned, "visible").line, 35);
+    }
+    assert.equal(alignedFigureTarget(editor, target, 35), undefined);
+    assert.equal(alignedFigureTarget(editor, at(35, 52).target, 35.5), undefined);
   });
 });
 
