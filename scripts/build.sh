@@ -23,5 +23,7 @@ fi
 
 echo "Using Node: $NODE_BIN ($("$NODE_BIN" --version))"
 "$NODE_BIN" ./node_modules/typescript/bin/tsc -p ./
-"$NODE_BIN" ./node_modules/@vscode/vsce/vsce package --allow-missing-repository
+# The Marketplace ignores GitHub's theme-specific images and would show both logos.
+sed '/#gh-dark-mode-only/d' README.md > out/README.md
+"$NODE_BIN" ./node_modules/@vscode/vsce/vsce package --allow-missing-repository --readme-path out/README.md
 "$NODE_BIN" scripts/install-vsix.js

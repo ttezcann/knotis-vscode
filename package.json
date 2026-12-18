@@ -390,7 +390,7 @@
   "scripts": {
     "compile": "node ./node_modules/typescript/bin/tsc -p ./",
     "watch": "node ./node_modules/typescript/bin/tsc -watch -p ./",
-    "package": "node ./node_modules/@vscode/vsce/vsce package --allow-missing-repository",
+    "package": "mkdir -p out && sed '/#gh-dark-mode-only/d' README.md > out/README.md && node ./node_modules/@vscode/vsce/vsce package --allow-missing-repository --readme-path out/README.md",
     "sync-knotis": "echo \"Using bundled media/knotis-preview-bridge.js\"",
     "install-local": "bash scripts/build.sh",
     "test": "npm run compile && node --test test/*.mjs"
